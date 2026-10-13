@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Login • ProblemPulse{% endblock %}{% block content %}
+<div class="loginwrap">
+  <div class="loginintro"><p class="eyebrow">CAMPUS ISSUE MANAGEMENT</p><h1>Welcome to <span>ProblemPulse</span></h1><p>Report campus problems, support issues affecting students, and track their resolution.</p><div class="roleinfo"><b>Two separate roles</b><small>Students report and support problems. Administrators manage, prioritize and resolve them.</small></div></div>
+  <form method="post" class="login-card">
+    <h2>Sign in</h2><p class="muted">Choose your role and enter your account details.</p>
+    <div class="role-options"><label><input type="radio" name="role" value="student" checked><span>🎓<b>Student</b><small>Report & support</small></span></label><label><input type="radio" name="role" value="admin"><span>🛡️<b>Admin</b><small>Manage problems</small></span></label></div>
+    <label>Username<input name="username" required placeholder="Enter username"></label>
+    <label>Password<input type="password" name="password" required placeholder="Enter password"></label>
+    <button class="btn wide">Login</button>
+    <div class="demo-box"><b>Demo accounts</b><br>Student: <code>student / student123</code><br>Admin: <code>admin / admin123</code></div>
+  </form>
+</div>{% endblock %}

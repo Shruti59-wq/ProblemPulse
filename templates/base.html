@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}ProblemPulse{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}"></head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('admin') if session.get('role')=='admin' else url_for('home') }}">Problem<span>Pulse</span></a>
+  {% if session.get('role') == 'student' %}
+  <nav><a href="{{ url_for('home') }}">Dashboard</a><a href="{{ url_for('problems') }}">Problems</a><a href="{{ url_for('my_reports') }}">My Reports</a><a class="btn small" href="{{ url_for('report') }}">Report Problem</a><span class="userpill">👤 {{session.get('full_name')}}</span><a href="{{ url_for('logout') }}">Logout</a></nav>
+  {% elif session.get('role') == 'admin' %}
+  <nav><a href="{{ url_for('admin') }}">Admin Dashboard</a><a href="{{ url_for('logout') }}">Logout</a></nav>
+  {% endif %}
+</header>
+<main>{% with m=get_flashed_messages() %}{% if m %}<div class="flash">{{m[-1]}}</div>{% endif %}{% endwith %}{% block content %}{% endblock %}</main>
+<footer>ProblemPulse • Campus Problem Reporting & Prioritization System</footer>
+</body></html>
