@@ -122,7 +122,10 @@ def common_context():
 
 @app.before_request
 def require_approved_google_account():
-    public_endpoints = {"static", "google_login", "google_callback"}
+    public_endpoints = {"static",
+    "google_login",
+    "google_callback",
+    "login",}
 
     if request.endpoint in public_endpoints:
         return
