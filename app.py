@@ -3,10 +3,33 @@ import sqlite3
 from pathlib import Path
 from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
+import os
+from authlib.integrations.flask_client import OAuth
+from flask import abort
+
 
 app = Flask(__name__)
-app.secret_key = "problempulse-demo-key"
+app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32).hex() 
+
 DB = Path(__file__).with_name("problempulse.db")
+app.config["GOOGLE_CLIENT_ID"] = os.environ.get("GOOGLE_CLIENT_ID")
+app.config["GOOGLE_CLIENT_SECRET"] = os.environ.get("GOOGLE_CLIENT_SECRET")
+
+
+oauth = OAuth(app)
+
+google = oauth.register(
+    name="google",
+        client_id=app.config["GOOGLE_CLIENT_ID"],
+    client_secret=app.config["GOOGLE_CLIENT_SECRET"],
+    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+    client_kwargs={"scope": "openid email profile"},
+)
+print("OAuth Client ID:", repr(google.client_id))
+print("OAuth Secret Loaded:", bool(google.client_secret))
+
+print("Google Client ID:", repr(google.client_id))
+print("Google Client Secret loaded:", bool(google.client_secret))
 
 CATEGORIES = ["Water", "Electricity", "Cleanliness", "Network", "Equipment", "Classroom", "Transport", "Other"]
 STATUSES = ["Reported", "In Progress", "Resolved"]
@@ -49,7 +72,6 @@ def init_db():
     );
     """)
 
-    # Upgrade an older ProblemPulse database without deleting existing data.
     columns = [r[1] for r in c.execute("PRAGMA table_info(problems)").fetchall()]
     if "reported_by" not in columns:
         c.execute("ALTER TABLE problems ADD COLUMN reported_by TEXT NOT NULL DEFAULT 'student'")
@@ -98,6 +120,26 @@ def role_required(role):
 def common_context():
     return {"urgency_names": URGENCY_NAMES}
 
+@app.before_request
+def require_approved_google_account():
+    public_endpoints = {"static", "google_login", "google_callback"}
+
+    if request.endpoint in public_endpoints:
+        return
+
+    if not session.get("google_authenticated") or not session.get("google_email"):
+        return redirect(url_for("google_login"))
+
+    allowed_emails = {
+        e.strip().lower()
+        for e in os.environ.get("ALLOWED_EMAILS", "").split(",")
+        if e.strip()
+    }
+
+    if session["google_email"].lower() not in allowed_emails:
+        session.clear()
+        abort(403)
+
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -109,6 +151,15 @@ def login():
         user = c.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
         c.close()
         if user and user["role"] == selected_role and check_password_hash(user["password"], password):
+            google_email = session.get("google_email")
+            session.clear()
+            session["google_email"] = google_email
+            session["google_authenticated"] = True
+            session["user_id"] = user["id"]
+            session["username"] = user["username"]
+            session["role"] = user["role"]
+            session["full_name"] = user["full_name"]
+            return redirect(url_for("admin" if user["role"] == "admin" else "home"))
             session.clear()
             session["user_id"] = user["id"]
             session["username"] = user["username"]
@@ -276,6 +327,38 @@ def seed():
     flash("Demo problems added.")
     return redirect(url_for("admin"))
 
+from flask import request, redirect, url_for, session, flash
+import os
+
+@app.route("/google-login")
+def google_login():
+    print("CLIENT ID:", repr(google.client_id))
+
+    redirect_uri = url_for("google_callback", _external=True)
+    print("REDIRECT URI:", redirect_uri)
+
+    return google.authorize_redirect(redirect_uri)
+@app.route("/auth/callback")
+def google_callback():
+    token = google.authorize_access_token()
+    userinfo = token.get("userinfo") or google.userinfo()
+
+    email = userinfo.get("email", "").strip().lower()
+
+    allowed_emails = {
+        e.strip().lower()
+        for e in os.environ.get("ALLOWED_EMAILS", "").split(",")
+        if e.strip()
+    }
+
+    if not email or email not in allowed_emails:
+        flash("This Google account is not authorized.")
+        return redirect(url_for("login"))
+
+    session["google_authenticated"] = True
+    session["google_email"] = email
+
+    return redirect(url_for("login"))
 
 if __name__ == "__main__":
     init_db()
